@@ -53,11 +53,11 @@
   - GND → Arduino GND (gemeinsame Masse!)
   - VCC → Externe Versorgung (NICHT Arduino 5V)
 
-Hinweis: Vergleichen Sie die im Sketch verwendeten Pin-Arrays (`PWM_PINS[]`, `DIGITAL_PINS[]`) in `config.h` mit Ihrer Verkabelung.
+Hinweis: Vergleichen Sie die im Sketch verwendeten Pins (`PIN_...`) in `config.h` mit Ihrer Verkabelung.
 
 - ✅ **MOSFET-Module nicht logic-level**
   - Lösung: Verwenden Sie logic-level MOSFETs (schalten bei 5V)
-  - Empfohlen: IRF520, IRLZ44N, oder ähnliche
+  - Empfohlen: IRLZ44N, oder ähnliche
 
 - ✅ **Keine gemeinsame Masse**
   - Lösung: Verbinden Sie GND vom Arduino mit GND der externen Stromversorgung
@@ -87,9 +87,7 @@ Hinweis: Vergleichen Sie die im Sketch verwendeten Pin-Arrays (`PWM_PINS[]`, `DI
   ```
 
 - ✅ **PWM-Frequenz zu niedrig**
-  - Überprüfen Sie, dass Timer richtig konfiguriert sind
-  - Software-PWM auf A0-A5 kann weniger stabil sein
-  - **Hinweis:** Auf dem Arduino Mega sind die Timer-/PWM-Zuordnungen anders als auf einem Uno. Die im Sketch verwendeten Timer wurden für den Mega ausgewählt, um nahe 200Hz PWM auf den empfohlenen Pins zu erreichen. Prüfen Sie `config.h`, falls Sie Frequenzen anpassen möchten.
+  - PWM läuft über Timer1 auf allen Pins gleich, Frequenz: `PWM_FREQUENCY` in `config.h`
 
 - ✅ **Mechanisches Problem**
   - Überprüfen Sie Hydraulik-Ventile auf korrekte Funktion
@@ -130,7 +128,7 @@ Hinweis: Vergleichen Sie die im Sketch verwendeten Pin-Arrays (`PWM_PINS[]`, `DI
 
 - ✅ **START-Taste gedrückt**
   - Dies ist gewünschtes Verhalten (Not-Aus)
-  - Lösung: Nicht START drücken während des Betriebs
+  - Lösung: Alles loslassen, dann BACK drücken
 
 - ✅ **Stromunterbrechung**
   - Lösung: Stabilere Stromversorgung verwenden
@@ -143,10 +141,8 @@ Hinweis: Vergleichen Sie die im Sketch verwendeten Pin-Arrays (`PWM_PINS[]`, `DI
 
 ```
 Erwartete Ausgabe beim Start:
-Hydraulic Crane Control - Rueckewagenjoystick
-Initializing...
-USB Host Shield initialized
-Waiting for Xbox Controller...
+Rueckewagenjoystick
+Waiting for Xbox controller...
 ```
 
 Bei verbundenem Controller sollten Sie Echtzeitwerte sehen.
@@ -231,7 +227,7 @@ Das SimpleTest Beispiel verwendet die eingebaute LED (Pin 13):
 
 - ✅ **MOSFET modules not logic-level**
   - Solution: Use logic-level MOSFETs (switch at 5V)
-  - Recommended: IRF520, IRLZ44N, or similar
+  - Recommended: IRLZ44N or similar
 
 - ✅ **No common ground**
   - Solution: Connect GND from Arduino to GND of external power supply
@@ -261,9 +257,7 @@ Das SimpleTest Beispiel verwendet die eingebaute LED (Pin 13):
   ```
 
 - ✅ **PWM frequency too low**
-  - Verify timers are configured correctly
-  - Software PWM on A0-A5 may be less stable
-  - **Note:** On the Arduino Mega the timer/PWM mapping differs from the Uno. The sketch selects timers/pins suitable for ~200Hz on the recommended Mega pins. Check `config.h` if you need to change PWM frequencies.
+  - PWM runs on Timer1, identical on all pins, frequency: `PWM_FREQUENCY` in `config.h`
 
 - ✅ **Mechanical problem**
   - Check hydraulic valves for correct function
@@ -304,7 +298,7 @@ Das SimpleTest Beispiel verwendet die eingebaute LED (Pin 13):
 
 - ✅ **START button pressed**
   - This is intended behavior (emergency stop)
-  - Solution: Don't press START during operation
+  - Solution: Release everything, then press BACK
 
 - ✅ **Power interruption**
   - Solution: Use more stable power supply
@@ -317,10 +311,8 @@ Open Serial Monitor (Ctrl+Shift+M) at 115200 baud for detailed diagnosis:
 
 ```
 Expected output on startup:
-Hydraulic Crane Control - Rueckewagenjoystick
-Initializing...
-USB Host Shield initialized
-Waiting for Xbox Controller...
+Rueckewagenjoystick
+Waiting for Xbox controller...
 ```
 
 With controller connected, you should see real-time values.

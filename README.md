@@ -1,18 +1,18 @@
 # Rueckewagenjoystick
 Hydraulischer Kran Steuerung mit Xbox Controller / Hydraulic Crane Control with Xbox Controller
 
-_Last updated: 2026-02-05_
+_Last updated: 2026-12-25_
 
 ## Deutsch
 
 ### Übersicht
-Dieses Projekt ermöglicht die Steuerung eines hydraulischen Krans mit einem Xbox Controller, der über ein USB Host Shield an einen Arduino Uno angeschlossen ist.
+Dieses Projekt ermöglicht die Steuerung eines hydraulischen Krans mit einem Xbox Controller, der über ein USB Host Shield an einen Arduino Mega 2560 angeschlossen ist.
 
 **Features:**
 - 12 PWM Ausgänge (200Hz) für proportionale Hydrauliksteuerung
 - 4 digitale Ausgänge für Ein/Aus-Funktionen
 - Xbox Controller Unterstützung via USB Host Shield
-- Not-Aus Funktion (START-Taste)
+- Software-Stopp mit Verriegelung (START sperrt, BACK gibt frei)
 - Totzone für Analog-Sticks
 - Detaillierte Dokumentation und Beispiele
 
@@ -49,37 +49,38 @@ Laden Sie die Arduino IDE von [arduino.cc](https://www.arduino.cc/en/software) h
 Detaillierte Verkabelungsanweisungen finden Sie in [WIRING.md](WIRING.md). Beispiele finden Sie auch unter [examples/SimpleTest](examples/SimpleTest).
 
 ### Verwendung
-1. Schließen Sie das USB Host Shield an den Arduino Uno an
+1. Schließen Sie das USB Host Shield an den Arduino Mega an
 2. Laden Sie den Sketch hoch
 3. Verbinden Sie den Xbox Controller mit dem USB Host Shield
 4. Öffnen Sie den Seriellen Monitor (115200 Baud) zur Diagnose
-5. Warten Sie auf "Xbox Controller Connected"
+5. Warten Sie auf "Controller connected", dann alle Bedienelemente loslassen und BACK drücken
 6. Steuern Sie den Kran mit dem Controller
 
-**Controller Layout:**
-- **Linker Stick**: Kranarm Position (X/Y)
-- **Rechter Stick**: Drehkranz und Ausleger
-- **L2/R2 Trigger**: Zusatzfunktionen PWM
-- **D-Pad**: Zusätzliche PWM Kanäle
-- **L1/R1**: Weitere PWM Kanäle
-- **A/B/X/Y Tasten**: Digitale Ein/Aus Funktionen
-- **START**: Not-Aus (alle Ausgänge werden deaktiviert)
-- **BACK**: Reset
+**Controller Layout** (Pins siehe [WIRING.md](WIRING.md)):
+- **Linker / rechter Stick**: 4 Kranfunktionen, proportional
+- **LT/RT**: 5. Kranfunktion, proportional
+- **LB/RB**: 6. Kranfunktion, mit Rampe
+- **A/B/X/Y**: Stützen
+- **BACK**: Freigeben (nur wenn alles losgelassen ist)
+- **START**: Stopp, bleibt gesperrt bis BACK
 
 ### Sicherheitshinweise
 ⚠️ **WICHTIG:**
 - Testen Sie das System ohne Last, bevor Sie es mit Hydraulik verbinden
 - Implementieren Sie zusätzliche Hardware-Sicherungen
-- Die START-Taste dient als Software-Not-Aus
+- Die START-Taste ist nur ein Software-Stopp und ersetzt keinen Hardware-Not-Aus in der 12-V-Versorgung der Spulen
 - Verwenden Sie immer eine separate Stromversorgung für MOSFETs
 - Stellen Sie sicher, dass alle Massen verbunden sind
 
-### Konfiguration (Mega-spezifisch)
-Die Pin-Belegung und Funktionszuordnung können im Sketch in `config.h` angepasst werden:
-- `PWM_PINS[]` - PWM Ausgangspins. Empfohlen: Hardware-PWM des Mega (Pins 2..13, 44..46). Für 12 Kanäle sind z.B. `2..13` geeignet.
-- `DIGITAL_PINS[]` - Digitale Ausgangspins. Empfehlung: `34..37` für die 4 Ein/Aus-Kanäle.
-- `DEADZONE` - Totzone für Analog-Sticks (Standard: 7500)
-- `PWM_FREQUENCY` - PWM Frequenz (Standard: 200Hz). Hinweis: Timer-Setup unterscheidet sich auf Mega vs Uno; dieser Sketch ist für Mega konfiguriert.
+### Konfiguration
+Alle Einstellungen stehen in `config.h`:
+- `CONTROLLER_WIRELESS` - 0 = Kabel-Controller, 1 = Funk mit USB-Empfänger
+- `PIN_...` - Pinbelegung
+- `INVERT_...` - Richtung einer Funktion tauschen
+- `MIN_PWM_PERCENT` / `MAX_PWM_PERCENT` - Tastgrad am Anfang und Ende des Stickwegs. MAX steht zur Inbetriebnahme auf 50 %
+- `RAMP_UP_MS` / `RAMP_DOWN_MS` - Rampen
+- `STICK_DEADZONE` - Totzone (Standard: 7500)
+- `PWM_FREQUENCY` - PWM-Frequenz (Standard: 200 Hz)
 
 ### Fehlerbehebung
 - **"USB Host Shield initialization failed"**: Überprüfen Sie USB Host Shield Verbindung
@@ -91,18 +92,18 @@ Die Pin-Belegung und Funktionszuordnung können im Sketch in `config.h` angepass
 ## English
 
 ### Overview
-This project enables control of a hydraulic crane using an Xbox Controller connected to an Arduino Uno via a USB Host Shield.
+This project enables control of a hydraulic crane using an Xbox Controller connected to an Arduino Mega 2560 via a USB Host Shield.
 
 **Features:**
 - 12 PWM outputs (200Hz) for proportional hydraulic control
 - 4 digital outputs for on/off functions
 - Xbox Controller support via USB Host Shield
-- Emergency stop function (START button)
+- Latching software stop (START locks, BACK unlocks)
 - Dead zone for analog sticks
 - Detailed documentation and examples
 
 ### Hardware Requirements
-- Arduino Uno
+- Arduino Mega 2560
 - USB Host Shield 2.0
 - Xbox Controller (USB)
 - 12x PWM MOSFET Modules for proportional valves
@@ -126,7 +127,7 @@ Download and install Arduino IDE from [arduino.cc](https://www.arduino.cc/en/sof
 
 #### 3. Upload Sketch
 1. Open `Rueckewagenjoystick.ino` in Arduino IDE
-2. Select Board: `Arduino Uno`
+2. Select Board: `Arduino Mega or Mega 2560`
 3. Select the correct COM port
 4. Click "Upload"
 
@@ -134,37 +135,38 @@ Download and install Arduino IDE from [arduino.cc](https://www.arduino.cc/en/sof
 See [WIRING.md](WIRING.md) for detailed wiring instructions.
 
 ### Usage
-1. Connect USB Host Shield to Arduino Uno
+1. Connect USB Host Shield to Arduino Mega
 2. Upload the sketch
 3. Connect Xbox Controller to USB Host Shield
 4. Open Serial Monitor (115200 baud) for diagnostics
-5. Wait for "Xbox Controller Connected"
+5. Wait for "Controller connected", release all controls and press BACK
 6. Control the crane with the controller
 
-**Controller Layout:**
-- **Left Stick**: Crane arm position (X/Y)
-- **Right Stick**: Turret and boom
-- **L2/R2 Triggers**: Auxiliary PWM functions
-- **D-Pad**: Additional PWM channels
-- **L1/R1**: More PWM channels
-- **A/B/X/Y Buttons**: Digital on/off functions
-- **START**: Emergency stop (all outputs disabled)
-- **BACK**: Reset
+**Controller Layout** (pins: see [WIRING.md](WIRING.md)):
+- **Left / right stick**: 4 crane functions, proportional
+- **LT/RT**: 5th crane function, proportional
+- **LB/RB**: 6th crane function, ramped
+- **A/B/X/Y**: supports
+- **BACK**: unlock (only with all controls released)
+- **START**: stop, stays locked until BACK
 
 ### Safety Notes
 ⚠️ **IMPORTANT:**
 - Test the system without load before connecting to hydraulics
 - Implement additional hardware safety measures
-- START button serves as software emergency stop
+- START is only a software stop and does not replace a hardware emergency stop in the 12 V supply of the coils
 - Always use separate power supply for MOSFETs
 - Ensure all grounds are connected
 
 ### Configuration
-Pin assignments and function mappings can be customized in the sketch:
-- `PWM_PINS[]` - PWM output pins
-- `DIGITAL_PINS[]` - Digital output pins
-- `DEADZONE` - Dead zone for analog sticks (default: 7500)
-- `PWM_FREQUENCY` - PWM frequency (default: 200Hz)
+All settings are in `config.h`:
+- `CONTROLLER_WIRELESS` - 0 = wired controller, 1 = wireless with USB receiver
+- `PIN_...` - pin assignment
+- `INVERT_...` - swap the direction of a function
+- `MIN_PWM_PERCENT` / `MAX_PWM_PERCENT` - duty cycle at start and end of stick travel. MAX is set to 50 % for commissioning
+- `RAMP_UP_MS` / `RAMP_DOWN_MS` - ramps
+- `STICK_DEADZONE` - dead zone (default: 7500)
+- `PWM_FREQUENCY` - PWM frequency (default: 200 Hz)
 
 ### Troubleshooting
 - **"USB Host Shield initialization failed"**: Check USB Host Shield connection
