@@ -1,196 +1,315 @@
 /*
- * Rueckewagenjoystick - Hydraulic Crane Control with Xbox Controller
+ * Rueckewagenjoystick - Hydraulic crane control with Xbox 360 controller
  *
- * This sketch controls a hydraulic crane using an Xbox Controller
- * connected via USB Host Shield to an Arduino Mega2560.
+ * Hardware: Arduino Mega 2560, USB Host Shield, 16 MOSFET modules
+ *           (HIGH = coil on), see WIRING.md
+ * Library:  USB Host Shield Library 2.0
+ * Settings: config.h
  *
- * Hardware Requirements:
- * - Arduino Mega2560
- * - USB Host Shield (for Xbox Controller)
- * - 12 PWM MOSFETs (200Hz)
- * - 4 Digital MOSFETs (On/Off)
+ * Operation:
+ *   After power-up, controller loss or stop, the crane is locked.
+ *   BACK   unlock (only with all sticks and buttons released)
+ *   START  stop, stays locked until BACK is pressed
  *
- * Required Libraries:
- * - USB Host Shield Library 2.0
- *   Install via Arduino Library Manager: "USB Host Shield Library 2.0"
- *
- * Pin Configuration (Mega2560 mapping used by this sketch):
- * PWM Outputs (12 channels): pins 22..33 (software PWM)
- * Digital Outputs (4 channels): pins 34..37
- *
- * USB Host Shield uses SPI pins available via the 6-pin ICSP header
- * on the Mega2560 (MOSI/MISO/SCK). Verify your shield wiring and
- * any SS/INT pin assignments for your specific shield.
+ * This software stop does not replace the hardware emergency stop
+ * in the 12 V supply of the coils.
  */
 
+#include <SPI.h>
+#include <avr/wdt.h>
+#include <util/atomic.h>
+#include "config.h"
+
+#if CONTROLLER_WIRELESS
+#include <XBOXRECV.h>
+#else
 #include <XBOXUSB.h>
+#endif
 
-// USB and Xbox Controller
 USB Usb;
+#if CONTROLLER_WIRELESS
+XBOXRECV Xbox(&Usb);
+#else
 XBOXUSB Xbox(&Usb);
+#endif
 
-// PWM Output Pins (12 channels) and digital outputs (4 channels)
-// This sketch targets the Arduino Mega2560. All channels are driven
-// with software PWM at 200Hz for consistent behaviour across boards.
-const int PWM_PINS[12] = {22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33};
-const int DIGITAL_PINS[4] = {34, 35, 36, 37};
-int pwmValues[12] = {0}; // PWM values 0-255
+const uint8_t SUPPORT_COUNT = 4;
+const uint8_t AXIS_COUNT = 6;
+const uint8_t OUTPUT_COUNT = SUPPORT_COUNT + 2 * AXIS_COUNT;
 
-bool digitalStates[4] = {false};
+// Supports first, then NEG/POS pairs of the axes
+const uint8_t OUTPUT_PINS[OUTPUT_COUNT] = {
+  PIN_SUPPORT_LEFT_IN, PIN_SUPPORT_LEFT_OUT,
+  PIN_SUPPORT_RIGHT_IN, PIN_SUPPORT_RIGHT_OUT,
+  PIN_LEFT_X_NEG, PIN_LEFT_X_POS,
+  PIN_LEFT_Y_NEG, PIN_LEFT_Y_POS,
+  PIN_RIGHT_X_NEG, PIN_RIGHT_X_POS,
+  PIN_RIGHT_Y_NEG, PIN_RIGHT_Y_POS,
+  PIN_TRIGGER_NEG, PIN_TRIGGER_POS,
+  PIN_SHOULDER_NEG, PIN_SHOULDER_POS
+};
 
-// PWM Configuration
-const int PWM_FREQUENCY = 200; // 200Hz as required
-const unsigned long PWM_PERIOD_US = 1000000 / PWM_FREQUENCY; // 5000 microseconds
+// PWM is generated in the Timer1 interrupt, so it does not depend on
+// how long USB communication takes.
+const uint8_t PWM_STEPS = 50;
+const unsigned long PWM_TICK_HZ = (unsigned long)PWM_FREQUENCY * PWM_STEPS;
+const uint16_t LOOP_TIMEOUT_TICKS = PWM_TICK_HZ * LOOP_TIMEOUT_MS / 1000;
 
-// Software PWM timing
-unsigned long lastPWMUpdate = 0;
-unsigned long pwmCycleStart = 0;
-int pwmPhase = 0;
+volatile uint8_t *outputPort[OUTPUT_COUNT];
+uint8_t outputMask[OUTPUT_COUNT];
+volatile uint8_t duty[OUTPUT_COUNT];      // 0..PWM_STEPS
+volatile uint16_t aliveTicks = 0;         // 0 = main loop hangs, outputs off
 
-// Deadzone for analog sticks
-const int DEADZONE = 7500; // Range is -32768 to 32767
+const unsigned long CONTROL_INTERVAL_MS = 10;
 
-void setup() {
-  Serial.begin(115200);
-  // Wait for serial port with timeout (max 3 seconds)
-  // This allows operation without computer connection
-  unsigned long serialTimeout = millis() + 3000;
-  while (!Serial && millis() < serialTimeout);
-  
-  Serial.println(F("Hydraulic Crane Control - Rueckewagenjoystick"));
-  Serial.println(F("Initializing..."));
-  
-  // Initialize PWM pins
-  for (int i = 0; i < 12; i++) {
-    pinMode(PWM_PINS[i], OUTPUT);
-    digitalWrite(PWM_PINS[i], LOW);
+int target[AXIS_COUNT];                   // -1000..1000
+int position[AXIS_COUNT];                 // target after the ramp
+bool supports[SUPPORT_COUNT];
+
+bool unlocked = false;
+bool backWasPressed = true;
+bool wasConnected = false;
+unsigned long lastLoop = 0;
+unsigned long lastControl = 0;
+
+ISR(TIMER1_COMPA_vect)
+{
+  static uint8_t step = 0;
+  if (++step >= PWM_STEPS)
+    step = 0;
+  if (aliveTicks > 0)
+    aliveTicks--;
+  bool alive = aliveTicks > 0;
+
+  for (uint8_t i = 0; i < OUTPUT_COUNT; i++)
+  {
+    if (alive && step < duty[i])
+      *outputPort[i] |= outputMask[i];
+    else
+      *outputPort[i] &= ~outputMask[i];
   }
-  
-  // Initialize digital pins
-  for (int i = 0; i < 4; i++) {
-    pinMode(DIGITAL_PINS[i], OUTPUT);
-    digitalWrite(DIGITAL_PINS[i], LOW);
+}
+
+void setup()
+{
+  wdt_disable();
+
+  for (uint8_t i = 0; i < OUTPUT_COUNT; i++)
+  {
+    digitalWrite(OUTPUT_PINS[i], LOW);
+    pinMode(OUTPUT_PINS[i], OUTPUT);
+    outputPort[i] = portOutputRegister(digitalPinToPort(OUTPUT_PINS[i]));
+    outputMask[i] = digitalPinToBitMask(OUTPUT_PINS[i]);
   }
-  
-  // Using software PWM for all channels; timers are left unmodified.
-  
-  // Initialize USB Host Shield
-  if (Usb.Init() == -1) {
+
+  Serial.begin(SERIAL_BAUD_RATE);
+  Serial.println(F("Rueckewagenjoystick"));
+
+  if (Usb.Init() == -1)
+  {
     Serial.println(F("USB Host Shield initialization failed!"));
-    while (1); // Halt
+    while (1); // outputs stay off
   }
-  
-  Serial.println(F("USB Host Shield initialized"));
-  Serial.println(F("Waiting for Xbox Controller..."));
+  Serial.println(F("Waiting for Xbox controller..."));
+
+  // Timer1: CTC mode, prescaler 8
+  ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+  {
+    TCCR1A = 0;
+    TCCR1B = _BV(WGM12) | _BV(CS11);
+    TCNT1 = 0;
+    OCR1A = F_CPU / 8 / PWM_TICK_HZ - 1;
+    TIMSK1 = _BV(OCIE1A);
+  }
+
+  lastLoop = millis();
+  wdt_enable(WDTO_2S);
 }
 
-void loop() {
+void loop()
+{
   Usb.Task();
-  
-  if (Xbox.Xbox360Connected) {
-    // Read Xbox Controller inputs and map to crane controls
-    readXboxController();
-    
-    // Update PWM outputs
-    updatePWMOutputs();
-    
-    // Update digital outputs
-    updateDigitalOutputs();
-  } else {
-    // No controller connected - set everything to safe state
-    setSafeState();
+  wdt_reset();
+
+  unsigned long now = millis();
+  if (now - lastLoop >= LOOP_TIMEOUT_MS && unlocked)
+    lockCrane(F("Locked: main loop was blocked"));
+  lastLoop = now;
+  ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+  {
+    aliveTicks = LOOP_TIMEOUT_TICKS;
+  }
+
+  if (!controllerConnected())
+  {
+    if (wasConnected)
+      lockCrane(F("Locked: controller lost"));
+    wasConnected = false;
+    backWasPressed = true;
+    return;
+  }
+  if (!wasConnected)
+  {
+    wasConnected = true;
+    lockCrane(F("Controller connected. BACK = unlock, START = stop"));
+  }
+
+  if (Xbox.getButtonPress(START))
+  {
+    if (unlocked)
+      lockCrane(F("STOP. BACK = unlock"));
+  }
+
+  if (now - lastControl < CONTROL_INTERVAL_MS)
+    return;
+  lastControl = now;
+
+  readController();
+  handleUnlock();
+  if (unlocked)
+    updateOutputs();
+}
+
+bool controllerConnected()
+{
+#if CONTROLLER_WIRELESS
+  return Xbox.XboxReceiverConnected && Xbox.Xbox360Connected[0];
+#else
+  return Xbox.Xbox360Connected;
+#endif
+}
+
+void lockCrane(const __FlashStringHelper *reason)
+{
+  unlocked = false;
+  ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+  {
+    for (uint8_t i = 0; i < OUTPUT_COUNT; i++)
+      duty[i] = 0;
+  }
+  for (uint8_t i = 0; i < AXIS_COUNT; i++)
+    position[i] = 0;
+  Serial.println(reason);
+}
+
+void handleUnlock()
+{
+  bool back = Xbox.getButtonPress(BACK);
+  bool pressed = back && !backWasPressed;
+  backWasPressed = back;
+
+  if (!pressed || unlocked)
+    return;
+
+  bool released = !Xbox.getButtonPress(START);
+  for (uint8_t i = 0; i < AXIS_COUNT; i++)
+    if (target[i] != 0)
+      released = false;
+  if (Xbox.getButtonPress(A) || Xbox.getButtonPress(B) ||
+      Xbox.getButtonPress(X) || Xbox.getButtonPress(Y))
+    released = false;
+
+  if (released)
+  {
+    unlocked = true;
+    Serial.println(F("Unlocked"));
+  }
+  else
+  {
+    Serial.println(F("Not unlocked: release all sticks and buttons"));
   }
 }
 
-void readXboxController() {
-  // Left Stick X & Y - Control channels 0 and 1
-  int leftX = Xbox.getAnalogHat(LeftHatX);
-  int leftY = Xbox.getAnalogHat(LeftHatY);
-  pwmValues[0] = mapStickToPWM(leftX);
-  pwmValues[1] = mapStickToPWM(leftY);
-  
-  // Right Stick X & Y - Control channels 2 and 3
-  int rightX = Xbox.getAnalogHat(RightHatX);
-  int rightY = Xbox.getAnalogHat(RightHatY);
-  pwmValues[2] = mapStickToPWM(rightX);
-  pwmValues[3] = mapStickToPWM(rightY);
-  
-  // Triggers - Control channels 4 and 5
-  pwmValues[4] = Xbox.getButtonPress(L2);
-  pwmValues[5] = Xbox.getButtonPress(R2);
-  
-  // D-Pad - Control channels 6, 7, 8, 9
-  pwmValues[6] = Xbox.getButtonPress(UP) ? 255 : 0;
-  pwmValues[7] = Xbox.getButtonPress(DOWN) ? 255 : 0;
-  pwmValues[8] = Xbox.getButtonPress(LEFT) ? 255 : 0;
-  pwmValues[9] = Xbox.getButtonPress(RIGHT) ? 255 : 0;
-  
-  // Shoulder buttons - Control channels 10 and 11
-  pwmValues[10] = Xbox.getButtonPress(L1) ? 255 : 0;
-  pwmValues[11] = Xbox.getButtonPress(R1) ? 255 : 0;
-  
-  // Face buttons - Control digital outputs
-  digitalStates[0] = Xbox.getButtonPress(A);
-  digitalStates[1] = Xbox.getButtonPress(B);
-  digitalStates[2] = Xbox.getButtonPress(X);
-  digitalStates[3] = Xbox.getButtonPress(Y);
-  
-  // Button press feedback
-  if (Xbox.getButtonClick(START)) {
-    Serial.println(F("START pressed - Emergency stop"));
-    setSafeState();
-  }
-  
-  if (Xbox.getButtonClick(BACK)) {
-    Serial.println(F("BACK pressed - Reset"));
-  }
+void readController()
+{
+  target[0] = stickToTarget(Xbox.getAnalogHat(LeftHatX), INVERT_LEFT_STICK_X);
+  target[1] = stickToTarget(Xbox.getAnalogHat(LeftHatY), INVERT_LEFT_STICK_Y);
+  target[2] = stickToTarget(Xbox.getAnalogHat(RightHatX), INVERT_RIGHT_STICK_X);
+  target[3] = stickToTarget(Xbox.getAnalogHat(RightHatY), INVERT_RIGHT_STICK_Y);
+  target[4] = pairToTarget(triggerToTarget(Xbox.getButtonPress(LT)),
+                           triggerToTarget(Xbox.getButtonPress(RT)), INVERT_TRIGGERS);
+  target[5] = pairToTarget(Xbox.getButtonPress(LB) ? 1000 : 0,
+                           Xbox.getButtonPress(RB) ? 1000 : 0, INVERT_SHOULDERS);
+
+  // Supports: opposite directions pressed together = off
+  bool a = Xbox.getButtonPress(A);
+  bool b = Xbox.getButtonPress(B);
+  bool x = Xbox.getButtonPress(X);
+  bool y = Xbox.getButtonPress(Y);
+  supports[0] = a && !b;
+  supports[1] = b && !a;
+  supports[2] = x && !y;
+  supports[3] = y && !x;
 }
 
-int mapStickToPWM(int stickValue) {
-  // Xbox stick range: -32768 to 32767
-  // Apply deadzone
-  if (abs(stickValue) < DEADZONE) {
-    return 128; // Center position (50% PWM)
-  }
-  
-  // Map to 0-255 PWM range
-  // Negative values: 0-127, Positive values: 128-255
-  int mapped = map(stickValue, -32768, 32767, 0, 255);
-  return constrain(mapped, 0, 255);
+int stickToTarget(int raw, bool invert)
+{
+  long value = raw; // long, because -(-32768) does not fit into int
+  bool negative = value < 0;
+  if (negative)
+    value = -value;
+  if (value <= STICK_DEADZONE)
+    return 0;
+  value = (value - STICK_DEADZONE) * 1000L / (32767L - STICK_DEADZONE);
+  if (value > 1000)
+    value = 1000;
+  return (negative != invert) ? -(int)value : (int)value;
 }
 
-void updatePWMOutputs() {
-  // Software PWM for all 12 channels at PWM_FREQUENCY
-  unsigned long currentMicros = micros();
-  unsigned long elapsed = currentMicros - pwmCycleStart;
-
-  if (elapsed >= PWM_PERIOD_US) {
-    pwmCycleStart = currentMicros;
-    elapsed = 0;
-  }
-
-  for (int i = 0; i < 12; i++) {
-    unsigned long onTime = (PWM_PERIOD_US * (unsigned long)pwmValues[i]) / 255UL;
-    digitalWrite(PWM_PINS[i], elapsed < onTime ? HIGH : LOW);
-  }
+int triggerToTarget(uint8_t raw)
+{
+  const uint8_t TRIGGER_DEADZONE = 20;
+  if (raw <= TRIGGER_DEADZONE)
+    return 0;
+  return (long)(raw - TRIGGER_DEADZONE) * 1000 / (255 - TRIGGER_DEADZONE);
 }
 
-void updateDigitalOutputs() {
-  for (int i = 0; i < 4; i++) {
-    digitalWrite(DIGITAL_PINS[i], digitalStates[i] ? HIGH : LOW);
-  }
+int pairToTarget(int neg, int pos, bool invert)
+{
+  if (neg > 0 && pos > 0) // both pressed = off
+    return 0;
+  return invert ? neg - pos : pos - neg;
 }
 
-void setSafeState() {
-  // Set all outputs to safe state (all off or neutral)
-  for (int i = 0; i < 12; i++) {
-    pwmValues[i] = 0;
-    digitalWrite(PWM_PINS[i], LOW);
-  }
-  
-  for (int i = 0; i < 4; i++) {
-    digitalStates[i] = false;
-    digitalWrite(DIGITAL_PINS[i], LOW);
-  }
+// Moves from current towards wanted. Reversing always passes through 0.
+int ramp(int current, int wanted)
+{
+  const int UP = 1000L * CONTROL_INTERVAL_MS / RAMP_UP_MS;
+  const int DOWN = 1000L * CONTROL_INTERVAL_MS / RAMP_DOWN_MS;
+
+  if (current < 0 || (current == 0 && wanted < 0))
+    return -ramp(-current, -wanted);
+  if (wanted > current)
+    return min(current + UP, wanted);
+  return max(current - DOWN, max(wanted, 0));
 }
 
+uint8_t toDuty(int value) // 0..1000 -> 0..PWM_STEPS
+{
+  if (value <= 0)
+    return 0;
+  long percent10 = MIN_PWM_PERCENT * 10L +
+                   (long)value * (MAX_PWM_PERCENT - MIN_PWM_PERCENT) / 100;
+  return (percent10 * PWM_STEPS + 500) / 1000;
+}
+
+void updateOutputs()
+{
+  uint8_t next[OUTPUT_COUNT];
+
+  for (uint8_t i = 0; i < SUPPORT_COUNT; i++)
+    next[i] = supports[i] ? PWM_STEPS : 0;
+
+  for (uint8_t i = 0; i < AXIS_COUNT; i++)
+  {
+    position[i] = ramp(position[i], target[i]);
+    next[SUPPORT_COUNT + 2 * i] = toDuty(-position[i]);
+    next[SUPPORT_COUNT + 2 * i + 1] = toDuty(position[i]);
+  }
+
+  ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+  {
+    for (uint8_t i = 0; i < OUTPUT_COUNT; i++)
+      duty[i] = next[i];
+  }
+}

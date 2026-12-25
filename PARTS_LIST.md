@@ -11,8 +11,8 @@
 | 1 | Arduino Mega 2560 | Mikrocontroller-Board (empfohlen) | Arduino Mega 2560 |
 | 1 | USB Host Shield | Für Xbox Controller | USB Host Shield 2.0 für Arduino |
 | 1 | Xbox Controller | USB oder Xbox 360 Controller | Xbox 360 Wired Controller |
-| 12 | PWM MOSFET Module | Logic-level MOSFET (für 5V Gate-Ansteuerung) | z.B. IRLZ44N, IRF3205 (vermeiden Sie ältere Nicht-Logic-Level-Teile wie IRF520) |
-| 4 | Digital MOSFET Module | Logic-level MOSFET (für 5V Gate-Ansteuerung) | z.B. IRLZ44N, IRF3205 |
+| 12 | PWM MOSFET Module | Logic-level MOSFET (für 5V Gate-Ansteuerung) | z.B. IRLZ44N (nicht IRF520 oder IRF3205, die sind nicht logic-level) |
+| 4 | Digital MOSFET Module | Logic-level MOSFET (für 5V Gate-Ansteuerung) | z.B. IRLZ44N |
 
 #### Stromversorgung
 
@@ -94,11 +94,11 @@ Diese müssen entsprechend Ihrem Kran spezifiziert werden:
 
 | Quantity | Component | Description | Example |
 |----------|-----------|-------------|---------|
-| 1 | Arduino Uno | Microcontroller Board | Arduino Uno R3 |
+| 1 | Arduino Mega 2560 | Microcontroller Board | Arduino Mega 2560 |
 | 1 | USB Host Shield | For Xbox Controller | USB Host Shield 2.0 for Arduino |
 | 1 | Xbox Controller | USB or Xbox 360 Controller | Xbox 360 Wired Controller |
-| 12 | PWM MOSFET Modules | Logic Level MOSFET | IRF520 or IRLZ44N Modules |
-| 4 | Digital MOSFET Modules | Logic Level MOSFET | IRF520 or IRLZ44N Modules |
+| 12 | PWM MOSFET Modules | Logic Level MOSFET | IRLZ44N Modules |
+| 4 | Digital MOSFET Modules | Logic Level MOSFET | IRLZ44N Modules |
 
 #### Power Supply
 

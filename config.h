@@ -1,117 +1,90 @@
 /*
- * Configuration File for Rueckewagenjoystick
- * 
- * This file allows easy customization of the crane control system
- * without modifying the main sketch code.
+ * Configuration for Rueckewagenjoystick
+ *
+ * All settings live here and are used by Rueckewagenjoystick.ino.
  */
 
 #ifndef CONFIG_H
 #define CONFIG_H
 
 // ========================================
-// PWM Configuration
+// Controller
 // ========================================
 
-// PWM frequency for hydraulic valves (Hz)
-#define PWM_FREQUENCY 200
+// 0 = wired Xbox 360 controller (recommended)
+// 1 = wireless Xbox 360 controller with USB receiver
+//     Note: loss of radio is only noticed when the receiver reports it.
+#define CONTROLLER_WIRELESS 0
 
-// Dead zone for analog sticks (0-32767)
-// Values below this threshold are treated as center position
+// Stick values below this are treated as center (0-32767)
 #define STICK_DEADZONE 7500
 
 // ========================================
-// Pin Assignments
+// Pin assignment (Arduino Mega 2560)
 // ========================================
+// Do not use 50-53 (SPI) or 9/10 (INT/SS): needed by the USB Host Shield.
+//
+// MOSFET modules are wired in groups of four:
+//   Group 1: 38 40 42 44  left stick
+//   Group 2: 39 41 43 45  right stick
+//   Group 3: 30 32 34 36  triggers and shoulder buttons
+//   Group 4: 31 33 35 37  supports
 
-// PWM Output Pins (12 channels)
-// Change these if you need different pin assignments
-// WARNING: Pins 5 and 6 use Timer0, which is also used by millis() and delay()
-// Using PWM on these pins may affect timing functions
-// For critical applications, consider using only Timer1 (pins 9, 10) and Timer2 (pins 3, 11)
-const int PWM_PIN_0 = 3;   // Timer2 (~244Hz, not exact 200Hz)
-const int PWM_PIN_1 = 5;   // Timer0 (Warning: affects millis/delay)
-const int PWM_PIN_2 = 6;   // Timer0 (Warning: affects millis/delay)
-const int PWM_PIN_3 = 9;   // Timer1 (200Hz exact)
-const int PWM_PIN_4 = 10;  // Timer1 (200Hz exact)
-const int PWM_PIN_5 = 11;  // Timer2 (~244Hz, not exact 200Hz)
-const int PWM_PIN_6 = A0;  // Software PWM (200Hz)
-const int PWM_PIN_7 = A1;  // Software PWM (200Hz)
-const int PWM_PIN_8 = A2;  // Software PWM (200Hz)
-const int PWM_PIN_9 = A3;  // Software PWM (200Hz)
-const int PWM_PIN_10 = A4; // Software PWM (200Hz)
-const int PWM_PIN_11 = A5; // Software PWM (200Hz)
+// Supports, on/off
+#define PIN_SUPPORT_LEFT_IN    31
+#define PIN_SUPPORT_LEFT_OUT   33
+#define PIN_SUPPORT_RIGHT_IN   35
+#define PIN_SUPPORT_RIGHT_OUT  37
 
-// Digital Output Pins (4 channels)
-const int DIGITAL_PIN_0 = 2;
-const int DIGITAL_PIN_1 = 4;
-const int DIGITAL_PIN_2 = 7;
-const int DIGITAL_PIN_3 = 8;
+// Proportional functions: one coil per direction.
+// _NEG = stick left/down, LT, LB     _POS = stick right/up, RT, RB
+#define PIN_LEFT_X_NEG    38
+#define PIN_LEFT_X_POS    40
+#define PIN_LEFT_Y_NEG    42
+#define PIN_LEFT_Y_POS    44
+#define PIN_RIGHT_X_NEG   39
+#define PIN_RIGHT_X_POS   41
+#define PIN_RIGHT_Y_NEG   43
+#define PIN_RIGHT_Y_POS   45
+#define PIN_TRIGGER_NEG   30
+#define PIN_TRIGGER_POS   32
+#define PIN_SHOULDER_NEG  34
+#define PIN_SHOULDER_POS  36
 
-// ========================================
-// Function Mapping
-// ========================================
-
-// Customize the mapping of crane functions to output channels
-// These are just labels for documentation purposes
-
-// PWM Channel Functions (Examples - customize as needed)
-#define FUNCTION_PWM_0  "Crane Arm Left/Right"
-#define FUNCTION_PWM_1  "Crane Arm Up/Down"
-#define FUNCTION_PWM_2  "Turret Rotation"
-#define FUNCTION_PWM_3  "Boom Extend/Retract"
-#define FUNCTION_PWM_4  "Gripper Control"
-#define FUNCTION_PWM_5  "Auxiliary 1"
-#define FUNCTION_PWM_6  "Auxiliary 2"
-#define FUNCTION_PWM_7  "Auxiliary 3"
-#define FUNCTION_PWM_8  "Auxiliary 4"
-#define FUNCTION_PWM_9  "Auxiliary 5"
-#define FUNCTION_PWM_10 "Auxiliary 6"
-#define FUNCTION_PWM_11 "Auxiliary 7"
-
-// Digital Channel Functions (Examples - customize as needed)
-#define FUNCTION_DIGITAL_0 "Work Lights"
-#define FUNCTION_DIGITAL_1 "Hazard Lights"
-#define FUNCTION_DIGITAL_2 "Horn"
-#define FUNCTION_DIGITAL_3 "Auxiliary Switch"
-
-// ========================================
-// Controller Settings
-// ========================================
-
-// Invert axis if needed (true = inverted, false = normal)
+// Swap the direction of a function (true/false)
 #define INVERT_LEFT_STICK_X   false
 #define INVERT_LEFT_STICK_Y   false
 #define INVERT_RIGHT_STICK_X  false
 #define INVERT_RIGHT_STICK_Y  false
+#define INVERT_TRIGGERS       false
+#define INVERT_SHOULDERS      false
 
 // ========================================
-// Safety Settings
+// Valves
 // ========================================
 
-// Enable serial output for debugging (true/false)
-#define ENABLE_SERIAL_DEBUG true
+// PWM frequency for the proportional valves (Hz)
+#define PWM_FREQUENCY 200
 
-// Serial baud rate
+// Duty cycle in percent at the start of the stick travel.
+// Raise it until the function just does not move yet.
+#define MIN_PWM_PERCENT 0
+
+// Duty cycle in percent at full stick travel.
+// Limited to 50 for commissioning, raise step by step.
+#define MAX_PWM_PERCENT 50
+
+// Time for 0 -> 100 % and 100 % -> 0 (milliseconds)
+#define RAMP_UP_MS   500
+#define RAMP_DOWN_MS 150
+
+// ========================================
+// Safety
+// ========================================
+
+// All outputs go off if the main loop hangs for this long (milliseconds)
+#define LOOP_TIMEOUT_MS 100
+
 #define SERIAL_BAUD_RATE 115200
-
-// Timeout for controller disconnection (milliseconds)
-// After this time without controller, system goes to safe state
-#define CONTROLLER_TIMEOUT_MS 1000
-
-// ========================================
-// Advanced Settings
-// ========================================
-
-// Minimum PWM value (0-255)
-// Some valves need a minimum signal to operate
-#define MIN_PWM_VALUE 0
-
-// Maximum PWM value (0-255)
-// Limit maximum output if needed
-#define MAX_PWM_VALUE 255
-
-// PWM filter constant (0.0-1.0)
-// Smooth PWM changes: 1.0 = no smoothing, lower values = more smoothing
-#define PWM_FILTER_ALPHA 0.8
 
 #endif // CONFIG_H

@@ -28,20 +28,7 @@
 ### Schritt 4: Verkabelung (siehe WIRING.md für Details)
 ⚠️ **WICHTIG: Externe Stromversorgung für MOSFETs verwenden! Gemeinsame Masse (GND) erforderlich.**
 
-**Für jedes MOSFET Modul:**
-- Signal → Arduino Pin (siehe Tabelle unten)
-- GND → Arduino GND + Externe GND (gemeinsame Masse!)
-- VCC → Externe Versorgung (12V oder 24V)
-- Last+ → Hydraulikventil
-- Last- → GND Versorgung
-
-- **PWM Pins (Mega - empfohlen für beste Leistung):**
-- Verwenden Sie die Hardware-PWM-Pins des Mega: `2..13` und optional `44..46`.
-- Für 12 PWM-Kanäle empfehlen sich die Pins `2` bis `13` (12 Pins, hardware-PWM auf Mega).
-- Vermeiden Sie Software-PWM wenn möglich; verwenden Sie die im Sketch definierten `PWM_PINS[]`.
-
-**Digital Pins:**
-- Pin 2, 4, 7, 8 → Ein/Aus Funktionen
+Pinbelegung und Anschluss der Module: [WIRING.md](WIRING.md)
 
 ### Schritt 5: Hauptprogramm hochladen
 1. Öffnen Sie `Rueckewagenjoystick.ino`
@@ -62,22 +49,16 @@
 4. Überprüfen Sie Reaktion und Richtung
 5. Bei Bedarf invertieren Sie Achsen in config.h
 
-### Controller-Layout (Beispiel)
-```
-    [LB]  Kanal 10              Kanal 11  [RB]
-    [LT]  Kanal 4                Kanal 5  [RT]
-    
-     ╔═══╗                              ╔═╗
-     ║ ↑ ║ Kanal 6                [Y] 3 ║X║ 2
-   ╔═╬═══╬═╗                        ╔═══╬═╬═╗
-   ║←║ ↓ ║→║ K7,8,9          [X] 2 ║   ║B║ 1 [A] 0
-   ╚═╩═══╩═╝                        ╚═══╩═╩═╝
-   
-   [LS]                                    [RS]
-   Kanal 0,1                               Kanal 2,3
-   
-   [BACK]  Reset      [START]  Not-Aus
-```
+### Bedienung
+Nach dem Einschalten ist der Kran gesperrt. Alles loslassen, dann BACK drücken. START stoppt und sperrt wieder.
+
+| Bedienung | Pins |
+|-----------|------|
+| Linker Stick X / Y | 38, 40 / 42, 44 |
+| Rechter Stick X / Y | 39, 41 / 43, 45 |
+| LT / RT | 30 / 32 |
+| LB / RB | 34 / 36 |
+| A / B / X / Y (Stützen) | 31 / 33 / 35 / 37 |
 
 ### Troubleshooting
 Siehe [TROUBLESHOOTING.md](TROUBLESHOOTING.md) für häufige Probleme
@@ -112,20 +93,7 @@ Siehe [TROUBLESHOOTING.md](TROUBLESHOOTING.md) für häufige Probleme
 ### Step 4: Wiring (see WIRING.md for details)
 ⚠️ **IMPORTANT: Use external power supply for MOSFETs!**
 
-**For each MOSFET Module:**
-- Signal → Arduino Pin (see table below)
-- GND → Arduino GND + External GND (common ground!)
-- VCC → External supply (12V or 24V)
-- Load+ → Hydraulic valve
-- Load- → GND supply
-
-**PWM Pins (Mega - recommended for best performance):**
-- Use the Mega hardware PWM pins: `2..13` and optionally `44..46`.
-- For 12 PWM channels the pins `2`..`13` are a convenient choice (12 hardware PWM pins).
-- Avoid software PWM when possible; use the `PWM_PINS[]` array in `config.h`.
-
-**Digital Pins:**
-- Pins 2, 4, 7, 8 → On/Off functions
+Pin assignment and module connection: [WIRING.md](WIRING.md)
 
 ### Step 5: Upload Main Program
 1. Open `Rueckewagenjoystick.ino`
@@ -146,22 +114,16 @@ Siehe [TROUBLESHOOTING.md](TROUBLESHOOTING.md) für häufige Probleme
 4. Check response and direction
 5. Invert axes in config.h if needed
 
-### Controller Layout (Example)
-```
-    [LB]  Channel 10           Channel 11  [RB]
-    [LT]  Channel 4             Channel 5  [RT]
-    
-     ╔═══╗                              ╔═╗
-     ║ ↑ ║ Channel 6              [Y] 3 ║X║ 2
-   ╔═╬═══╬═╗                        ╔═══╬═╬═╗
-   ║←║ ↓ ║→║ Ch7,8,9        [X] 2 ║   ║B║ 1 [A] 0
-   ╚═╩═══╩═╝                        ╚═══╩═╩═╝
-   
-   [LS]                                    [RS]
-   Channel 0,1                             Channel 2,3
-   
-   [BACK]  Reset      [START]  E-Stop
-```
+### Operation
+The crane is locked after power-up. Release everything, then press BACK. START stops and locks again.
+
+| Control | Pins |
+|---------|------|
+| Left stick X / Y | 38, 40 / 42, 44 |
+| Right stick X / Y | 39, 41 / 43, 45 |
+| LT / RT | 30 / 32 |
+| LB / RB | 34 / 36 |
+| A / B / X / Y (supports) | 31 / 33 / 35 / 37 |
 
 ### Troubleshooting
 See [TROUBLESHOOTING.md](TROUBLESHOOTING.md) for common issues
@@ -181,7 +143,7 @@ See [TROUBLESHOOTING.md](TROUBLESHOOTING.md) for common issues
 - [ ] Dokumentation gelesen / Documentation read
 
 ### Während des Betriebs / During Operation
-- ⚠️ START-Taste = Not-Aus / E-Stop
+- ⚠️ START = Software-Stopp, Not-Aus-Schalter griffbereit / software stop, keep E-stop within reach
 - ⚠️ Controller im Blick behalten / Keep controller in sight
 - ⚠️ Bei Problemen sofort stoppen / Stop immediately if issues
 - ⚠️ Hydraulikdruck überwachen / Monitor hydraulic pressure

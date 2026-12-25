@@ -1,68 +1,61 @@
-# Wiring / Verkabelung
+# Verkabelung / Wiring
 
-Kurze Hinweise zur Verkabelung (Arduino Mega 2560):
-- Verwenden Sie für MOSFET-Module eine getrennte Versorgung (z.B. 12V/24V) und verbinden Sie immer die Massen (GND) mit dem Arduino-GND.
-- Signalleitungen vom Arduino zu MOSFETs sind 5V-Steuersignale. Verwenden Sie logic-level MOSFETs.
-- Dieses Projekt unterstützt nur den Arduino Mega 2560; alle Pin-Empfehlungen beziehen sich auf den Mega.
+Arduino Mega 2560 + USB Host Shield + 16 MOSFET-Module. Die Pins stehen in `config.h`.
+Pins are defined in `config.h`.
 
-## Digitale Ausgänge (4 Kanäle)
-| Kanal | Arduino Pin (Mega) | Funktion |
-|-------|---------------------|----------|
-| 0 | D34 | Stütze Links Einfahren |
-| 1 | D35 | Stütze Links Ausfahren |
-| 2 | D36 | Stütze Rechts Einfahren |
-| 3 | D37 | Stütze Rechts Ausfahren |
+## Belegung / Pin assignment
 
-## Digitale Eingänge
-| Xbox Taste | Digital Kanal | Funktion |
-|------------|---------------|----------|
-| A Taste | Digital 0 | Stütze Links Einfahren |
-| B Taste | Digital 1 | Stütze Links Ausfahren |
-| X Taste | Digital 2 | Stütze Rechts Einfahren |
-| Y Taste | Digital 3 | Stütze Rechts Ausfahren |
-| START Taste | - | Not-Aus (alle Ausgänge aus) |
-| BACK Taste | - | Reset |
+Die Module sind in 4er-Gruppen angeschlossen: / The modules are wired in groups of four:
 
-## Digital Outputs (4 channels)
-| Channel | Arduino Pin (Mega) | Function |
-|---------|---------------------|----------|
-| 0 | D34 | Support Left Retract |
-| 1 | D35 | Support Left Extend |
-| 2 | D36 | Support Right Retract |
-| 3 | D37 | Support Right Extend |
+| Gruppe / Group | Pins | Bedienung / Control |
+|---|---|---|
+| 1 | 38, 40, 42, 44 | Linker Stick / Left stick |
+| 2 | 39, 41, 43, 45 | Rechter Stick / Right stick |
+| 3 | 30, 32, 34, 36 | LT, RT, LB, RB |
+| 4 | 31, 33, 35, 37 | A, B, X, Y |
 
-## Digital Inputs
-| Xbox Button | Digital Channel | Function |
-|-------------|-----------------|----------|
-| A Button | Digital 0 | Support Left Retract |
-| B Button | Digital 1 | Support Left Extend |
-| X Button | Digital 2 | Support Right Retract |
-| Y Button | Digital 3 | Support Right Extend |
-| START Button | - | Emergency Stop (all outputs off) |
-| BACK Button | - | Reset |
+### Stützen (Ein/Aus) / Supports (on/off)
 
-## Wiring Diagram
-- Digitale Ausgänge → Digital MOSFET Module → Stützen
-	- D34 → Digital MOSFET 0 → Stütze Links Einfahren
-	- D35 → Digital MOSFET 1 → Stütze Links Ausfahren
-	- D36 → Digital MOSFET 2 → Stütze Rechts Einfahren
-	- D37 → Digital MOSFET 3 → Stütze Rechts Ausfahren
+| Pin | Taste / Button | Funktion | Function |
+|-----|----------------|----------|----------|
+| D31 | A | Stütze Links Einfahren | Support Left Retract |
+| D33 | B | Stütze Links Ausfahren | Support Left Extend |
+| D35 | X | Stütze Rechts Einfahren | Support Right Retract |
+| D37 | Y | Stütze Rechts Ausfahren | Support Right Extend |
 
-- PWM-Ausgänge → PWM MOSFET Module → Proportionalventile
-	- Verwenden Sie für PWM-Kanäle die im Sketch definierten `PWM_PINS[]` (siehe `config.h`).
-	- Empfohlene Standardbelegung für Mega (PWM-Kanäle 0–11): Pins `2,3,4,5,6,7,8,9,10,11,12,13`.
+### Kranfunktionen (PWM, 200 Hz) / Crane functions (PWM, 200 Hz)
 
-## Mega2560 Hinweis
-Dieses Projekt ist für den `Arduino Mega 2560` ausgelegt. Wichtige Hinweise:
+Je Richtung eine Spule. / One coil per direction.
 
-- Hardware-PWM auf Mega: Pins `2..13` und `44..46` sind hardware-gesteuerte PWM-Pins. Für 12 Kanäle eignen sich `2..13` sehr gut.
-- SPI für das USB Host Shield läuft auf dem Mega über den ICSP-Header (MOSI/MISO/SCK). Viele Shields verwenden weiterhin D10 als `SS` und D9 als `INT`.
-- Analoge Pins `A0..A15` sind als `A0..A15` nutzbar; bei Bedarf entsprechen sie auch digitalen Pin-Nummern (z.B. `A0` = `54`).
+| Pin | Bedienung | Control | Kranfunktion / Crane function |
+|-----|-----------|---------|-------------------------------|
+| D38 / D40 | Linker Stick links / rechts | Left stick left / right | Schwenken links / rechts, Slew left / right |
+| D42 / D44 | Linker Stick unten / oben | Left stick down / up | Knickarm rein / raus, Outer boom in / out |
+| D39 / D41 | Rechter Stick links / rechts | Right stick left / right | Rotator links / rechts, Rotator left / right |
+| D43 / D45 | Rechter Stick unten / oben | Right stick down / up | Hauptarm heben / senken, Main boom up / down |
+| D30 / D32 | LT / RT | LT / RT | Zange öffnen / schließen, Grapple open / close |
+| D34 / D36 | LB / RB (mit Rampe, ohne Zwischenstufen) | LB / RB (ramped, no intermediate values) | Teleskop ein / aus, Telescope in / out |
 
-Empfehlung: Verwenden Sie in Code die symbolischen Bezeichner (`2`, `A0`, `D34` etc.) wie in `config.h` definiert; `PWM_PINS[]` und `DIGITAL_PINS[]` sollten an Ihre physikalische Verkabelung angepasst werden.
+### Freihalten / Keep free
 
-## Nutzung der unteren Pinleiste (22–53)
-Der Sketch unterstützt jetzt eine alternative Belegung für den Mega2560,
-bei der die Ausgänge auf der unteren Pinleiste (D22..D53) liegen. Standardvorschlag:
+| Pin | Grund / Reason |
+|-----|----------------|
+| D50, D51, D52 | SPI für das USB Host Shield / SPI for the USB Host Shield |
+| D53 | SS, muss Ausgang bleiben / must stay an output |
+| D9, D10 | INT und SS des Shields / INT and SS of the shield |
 
-Hinweis: Wenn Sie andere Pins verwenden möchten, passen Sie bitte `PWM_PINS[]` und `DIGITAL_PINS[]` in `config.h` an. Der Sketch verwendet auf dem Mega vorzugsweise Hardware-PWM-Pins; Software-PWM ist nur für alternative Belegungen vorgesehen.
+## MOSFET-Module / MOSFET modules
+
+Übliche Module schalten die **Minusseite** der Last (am eigenen Modul prüfen):
+Common modules switch the **negative side** of the load (check your module):
+
+```
++12 V -- Sicherung/Fuse -- Not-Aus/E-stop --+-- VIN+ Modul --- OUT+ -- Spule/Coil -- OUT-
+Batterie minus / Battery minus -------------+-- VIN- Modul --- GND Arduino
+Arduino D30..D45 ------------------------------ Signal/TRIG Modul
+```
+
+- Jede Spule braucht eine eigene Minusleitung zum Modul. Spulen mit gemeinsamer Masse am Ventilblock funktionieren so nicht. / Each coil needs its own negative wire to the module. Coils sharing a common ground at the valve block will not work.
+- Freilaufdiode an jede Spule, falls nicht vorhanden (z. B. SB560, Ring an +12 V). / Flyback diode on every coil if not present (e.g. SB560, band to +12 V).
+- Der Not-Aus trennt die +12 V der Spulen, nicht nur den Arduino. / The emergency stop cuts the +12 V of the coils, not just the Arduino.
+- GND von Arduino und Modulen verbinden. / Connect the grounds of Arduino and modules.
